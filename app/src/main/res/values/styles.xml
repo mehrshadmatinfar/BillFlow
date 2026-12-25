@@ -1,0 +1,8 @@
+<resources>
+    <color name="icon_bg">#E3FAF5</color>
+    <style name="Theme.BillFlow" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F6F8F9</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
