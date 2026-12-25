@@ -48,41 +48,41 @@ fun Home(vm: FlowModel) {
                 open.filterNot { it.plan.incoming }.sumOf { it.left })
         }
         item {
-            if (!thisMonth) TextButton(onClick = { vm.selected = vm.today }) { Text("Back to this month") }
+            if (!thisMonth) TextButton(onClick = { vm.selected = vm.today }) { Text(word(R.string.this_month)) }
             Spacer(Modifier.height(7.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Quick("Rent", Icons.Rounded.House, Mint, Teal) { vm.add(Kind.RENT, date = month) }
-                Quick("Installment", Icons.Rounded.AccountBalance, Lilac, Violet) { vm.add(Kind.LOAN, date = month) }
-                Quick("Charges", Icons.Rounded.Apartment, Peach, Coral) { vm.push(Screen(Page.CHARGES, date = month)) }
-                Quick("Payment", Icons.Rounded.Payments, Sky, Blue) { vm.push(Screen(Page.PAY)) }
+                Quick(word(R.string.rent), Icons.Rounded.House, Mint, Accent) { vm.add(Kind.RENT, date = month) }
+                Quick(word(R.string.installment), Icons.Rounded.AccountBalance, Lilac, Violet) { vm.add(Kind.LOAN, date = month) }
+                Quick(word(R.string.quick_charges), Icons.Rounded.Apartment, Peach, Coral) { vm.push(Screen(Page.CHARGES, date = month)) }
+                Quick(word(R.string.payment), Icons.Rounded.Payments, Sky, Blue) { vm.push(Screen(Page.PAY)) }
             }
         }
         if (thisMonth && vm.book.needsCharge(vm.today)) item {
             Panel {
-                Text("Set this month’s charges", fontWeight = FontWeight.Bold)
-                Hint("It’s the last day of ${month.monthName}. Choose an amount and the residents who owe it.")
+                Text(word(R.string.set_charges), fontWeight = FontWeight.Bold)
+                Hint(word(R.string.end_of_month, month.monthName))
                 Row {
-                    TextButton(onClick = { vm.push(Screen(Page.CHARGES)) }) { Text("Add charges") }
-                    TextButton(onClick = { vm.save(vm.book.copy(handledMonth = month.key)) }) { Text("Skip month") }
+                    TextButton(onClick = { vm.push(Screen(Page.CHARGES)) }) { Text(word(R.string.add_charges)) }
+                    TextButton(onClick = { vm.save(vm.book.copy(handledMonth = month.key)) }) { Text(word(R.string.skip_month)) }
                 }
             }
         }
         if (overdue.isNotEmpty() && thisMonth) {
-            item { Heading("Earlier unpaid bills", "See all") { vm.show(Page.PLANS) } }
+            item { Heading(word(R.string.earlier_bills), word(R.string.see_all)) { vm.show(Page.PLANS) } }
             items(overdue.take(3)) { DueRow(vm, it) }
         }
         item {
-            Heading(if (thisMonth) "Due this month" else "Due in ${month.monthName}", "Calendar") {
+            Heading(if (thisMonth) word(R.string.due_this_month) else word(R.string.due_in, month.monthName), word(R.string.calendar)) {
                 vm.show(Page.CALENDAR)
             }
         }
         if (open.isEmpty()) item {
-            if (current.isNotEmpty()) Empty(Icons.Rounded.TaskAlt, "Month settled", "All scheduled amounts have been paid.")
+            if (current.isNotEmpty()) Empty(Icons.Rounded.TaskAlt, word(R.string.month_settled), word(R.string.all_paid))
             else Welcome(vm, month)
         }
         items(open) { DueRow(vm, it) }
         if (open.size != current.size) {
-            item { Heading("Settled") }
+            item { Heading(word(R.string.settled)) }
             items(current.filter { it.settled }) { DueRow(vm, it) }
         }
     }
@@ -104,28 +104,28 @@ private fun RowScope.Quick(label: String, icon: ImageVector, bg: Color, fg: Colo
 @Composable
 private fun Summary(vm: FlowModel, net: Long, collect: Long, pay: Long) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(
-        listOf(Color(0xFF073F41), Color(0xFF076C60))))) {
+        listOf(Color(0xFF052B66), Color(0xFF0074EA))))) {
         if (vm.hidden || net.grouped().length <= 12) {
             Skyline(Modifier.align(Alignment.TopEnd).fillMaxWidth(.42f).height(114.dp))
         }
         Column(Modifier.padding(20.dp, 12.dp, 20.dp, 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Net cash flow", color = Color(0xFFCAEBE3), fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                Text(word(R.string.net_flow), color = Color(0xFFDAEAFF), fontWeight = FontWeight.Medium, fontSize = 14.sp)
                 IconButton(onClick = { vm.hidden = !vm.hidden }, modifier = Modifier.size(38.dp)) {
                     Icon(if (vm.hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        if (vm.hidden) "Show amounts" else "Hide amounts", tint = Mint, modifier = Modifier.size(18.dp))
+                        if (vm.hidden) word(R.string.show_amounts) else word(R.string.hide_amounts), tint = Color.White, modifier = Modifier.size(18.dp))
                 }
             }
             val main = if (vm.hidden) "••••" else net.grouped()
             Text(main, fontSize = if (main.length > 14) 23.sp else if (main.length > 10) 28.sp else 36.sp,
                 fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = (-0.5).sp)
-            Text("Toman  •  Received minus paid", color = Color(0xFFC7E9DE), fontSize = 12.sp)
+            Text(word(R.string.cash_legend), color = Color(0xFFDAEAFF), fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
             HorizontalDivider(color = Color.White.copy(alpha = 0.19f))
             Spacer(Modifier.height(15.dp))
             Row(Modifier.fillMaxWidth()) {
-                Metric("To collect", collect, true, vm.hidden)
-                Metric("To pay", pay, false, vm.hidden)
+                Metric(word(R.string.to_collect), collect, true, vm.hidden)
+                Metric(word(R.string.to_pay), pay, false, vm.hidden)
             }
         }
     }
@@ -137,7 +137,7 @@ private fun RowScope.Metric(name: String, value: Long, incoming: Boolean, hidden
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Icon(if (incoming) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast, null, Modifier.size(17.dp),
                 tint = if (incoming) Color(0xFF90F5CE) else Color(0xFFFFC69B))
-            Text(name, fontSize = 13.sp, color = Color(0xFFDAF0EC))
+            Text(name, fontSize = 13.sp, color = Color(0xFFDBECFF))
         }
         Spacer(Modifier.height(4.dp))
         val text = if (hidden) "••••" else value.grouped()
@@ -150,28 +150,28 @@ private fun RowScope.Metric(name: String, value: Long, incoming: Boolean, hidden
 private fun Skyline(modifier: Modifier) {
     Canvas(modifier) {
         withTransform({ scale(size.width / 168f, size.height / 121f, Offset.Zero) }) {
-            val sky = Color(0xFF82DDC0)
+            val sky = Color(0xFFA4DAFF)
             for (r in listOf(50f, 64f, 78f)) drawCircle(sky.copy(.15f), r, Offset(111f, 87f), style = Stroke(.7f))
             drawCircle(Color(0xFFFFD998), 13f, Offset(127f, 38f))
             fun block(x: Float, y: Float, w: Float, color: Color, rows: Int, cols: Int) {
                 drawRect(color, Offset(x, y), Size(w, 121f - y))
-                drawRect(Color(0xFF063E42).copy(.38f), Offset(x + w * .72f, y), Size(w * .28f, 121f - y))
+                drawRect(Color(0xFF073575).copy(.38f), Offset(x + w * .72f, y), Size(w * .28f, 121f - y))
                 for (i in 0 until rows) for (j in 0 until cols) {
-                    drawRect(if ((i + j) % 4 == 0) Color(0xFFFFE6AC) else Color(0xFF0B5554).copy(.62f),
+                    drawRect(if ((i + j) % 4 == 0) Color(0xFFFFE6AC) else Color(0xFF0B4B96).copy(.62f),
                         Offset(x + 4f + 7f * j, y + 6f + 11f * i), Size(3.6f, 6f))
                 }
             }
-            block(55f, 73f, 29f, Color(0xFF318D7F), 4, 2)
-            block(136f, 63f, 41f, Color(0xFF318E80), 5, 3)
-            block(82f, 45f, 38f, Color(0xFF6AC0A6), 7, 3)
-            drawRect(Color(0xFF94D8BC), Offset(79f, 42f), Size(44f, 4f))
-            drawRect(Color(0xFF6AC0A6), Offset(88f, 35f), Size(16f, 7f))
-            block(110f, 83f, 42f, Color(0xFF98D7BA), 3, 3)
+            block(55f, 73f, 29f, Color(0xFF2C81CE), 4, 2)
+            block(136f, 63f, 41f, Color(0xFF2F83E8), 5, 3)
+            block(82f, 45f, 38f, Color(0xFF72BDFF), 7, 3)
+            drawRect(Color(0xFFB3DEFF), Offset(79f, 42f), Size(44f, 4f))
+            drawRect(Color(0xFF72BDFF), Offset(88f, 35f), Size(16f, 7f))
+            block(110f, 83f, 42f, Color(0xFFB1D7FF), 3, 3)
             val roof = Path().apply { moveTo(105f, 84f); lineTo(126f, 67f); lineTo(143f, 67f)
                 lineTo(157f, 84f); close() }
-            drawPath(roof, Color(0xFF053F42))
+            drawPath(roof, Color(0xFF06336A))
             for (x in listOf(48f, 67f, 156f)) {
-                drawOval(Color(0xFF0B4B47), Offset(x - 9f, 90f), Size(18f, 32f))
+                drawOval(Color(0xFF04448A), Offset(x - 9f, 90f), Size(18f, 32f))
                 drawLine(sky.copy(.45f), Offset(x, 101f), Offset(x, 121f), 1f)
             }
 
@@ -181,24 +181,25 @@ private fun Skyline(modifier: Modifier) {
 
 @Composable
 private fun Welcome(vm: FlowModel, month: Jalali) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Paper)
         .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(106.dp, 70.dp), contentAlignment = Alignment.Center) {
+            val backdrop = Mint
             Canvas(Modifier.fillMaxSize()) {
-                drawOval(Mint, Offset(size.width * .15f, size.height * .05f), Size(size.width * .7f, size.height * .9f))
+                drawOval(backdrop, Offset(size.width * .15f, size.height * .05f), Size(size.width * .7f, size.height * .9f))
                 drawCircle(Color(0xFFFFBA78), 4.dp.toPx(), Offset(size.width * .12f, size.height * .24f))
                 drawCircle(Color(0xFF91BDFF), 3.dp.toPx(), Offset(size.width * .94f, size.height * .6f))
             }
-            Icon(Icons.Rounded.EventAvailable, null, Modifier.size(43.dp), tint = Teal)
+            Icon(Icons.Rounded.EventAvailable, null, Modifier.size(43.dp), tint = Accent)
         }
-        Text("No bills scheduled", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
-        Text("Add a rent, installment or one-time bill\nto see its due date here.", textAlign = TextAlign.Center,
+        Text(word(R.string.empty_bills), fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
+        Text(word(R.string.add_first), textAlign = TextAlign.Center,
             color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(2.dp))
         FilledTonalButton(onClick = { vm.add(Kind.OTHER, date = month) }) {
             Icon(Icons.Rounded.Add, null, Modifier.size(19.dp))
-            Text("  Create a plan", fontWeight = FontWeight.SemiBold)
+            Text(word(R.string.create_first), fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -207,15 +208,15 @@ private fun Welcome(vm: FlowModel, month: Jalali) {
 fun DueRow(vm: FlowModel, due: Due) {
     val p = due.plan
     val person = vm.people.getValue(p.personId)
-    val color = if (due.settled) Muted else if (p.incoming) Teal else Coral
+    val color = if (due.settled) Muted else if (p.incoming) Income else Coral
     val status = when {
-        due.settled -> "Settled"
-        due.date < vm.today -> "Overdue"
-        due.date == vm.today -> "Today"
-        due.paid > 0 -> "Partial"
-        else -> if (p.incoming) "Collect" else "Pay"
+        due.settled -> word(R.string.settled)
+        due.date < vm.today -> word(R.string.overdue)
+        due.date == vm.today -> word(R.string.today)
+        due.paid > 0 -> word(R.string.partial)
+        else -> if (p.incoming) word(R.string.collect) else word(R.string.pay)
     }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Paper)
         .clickable { vm.push(Screen(Page.PLAN, p.id, target = due.index)) }.padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Avatar(person)
@@ -227,7 +228,7 @@ fun DueRow(vm: FlowModel, due: Due) {
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 146.dp)) {
             Text(if (vm.hidden) "••••" else (if (p.incoming) "+" else "−") +
                 (if (due.settled) p.amount else due.left).grouped(), fontWeight = FontWeight.Bold, color = color)
-            Hint(status, color = if (status == "Overdue") Coral else Muted)
+            Hint(status, color = if (due.date < vm.today && !due.settled) Coral else Muted)
         }
     }
 }

@@ -19,8 +19,8 @@ data class Jalali(val year: Int, val month: Int, val day: Int) : Comparable<Jala
     }
     val key get() = year * 12 + month - 1
     val monthName get() = months[month - 1]
-    val heading get() = "$monthName $year"
-    val label get() = "$day $heading"
+    val heading get() = "$monthName $year".localDigits()
+    val label get() = "$day $heading".localDigits()
     val numeric get() = String.format(Locale.US, "%04d/%02d/%02d", year, month, day)
     override fun compareTo(other: Jalali) = compareValuesBy(this, other, Jalali::key, Jalali::day)
     fun atMonth(offset: Int): Jalali {
@@ -33,7 +33,10 @@ data class Jalali(val year: Int, val month: Int, val day: Int) : Comparable<Jala
 
     companion object {
         val YEARS = 1250..1599
-        val months = listOf("Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
+        val months get() = if (Display.persian) persianMonths else englishMonths
+        private val persianMonths = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+            "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+        private val englishMonths = listOf("Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
             "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand")
 
         // In this span of Borkowski's break table the 33-year pattern starts at AP 1210.
@@ -65,28 +68,32 @@ data class Jalali(val year: Int, val month: Int, val day: Int) : Comparable<Jala
 }
 
 object Occasions {
-    val fixed = linkedMapOf(
-        101 to "Nowruz", 102 to "Nowruz holiday", 103 to "Nowruz holiday", 104 to "Nowruz holiday",
-        112 to "Islamic Republic Day", 113 to "Nature Day (Sizdah Bedar)",
-        212 to "Teachers’ Day", 225 to "Ferdowsi Day", 228 to "Khayyam Day",
-        314 to "Anniversary of Imam Khomeini’s passing", 315 to "Khordad uprising",
-        413 to "Tirgan", 604 to "Employees’ Day", 716 to "Mehregan", 720 to "Hafez Day",
-        813 to "School Students’ Day", 916 to "University Students’ Day", 930 to "Yalda Night",
-        1110 to "Sadeh", 1122 to "Revolution Day", 1215 to "Tree Planting Day",
-        1229 to "Oil Nationalization Day"
+    private class Event(val english: String, val persian: String) {
+        val title get() = if (Display.persian) persian else english
+    }
+
+    private val fixed = linkedMapOf(
+        101 to Event("Nowruz", "نوروز"), 102 to Event("Nowruz holiday", "تعطیلات نوروز"), 103 to Event("Nowruz holiday", "تعطیلات نوروز"), 104 to Event("Nowruz holiday", "تعطیلات نوروز"),
+        112 to Event("Islamic Republic Day", "روز جمهوری اسلامی"), 113 to Event("Nature Day (Sizdah Bedar)", "روز طبیعت (سیزده‌به‌در)"),
+        212 to Event("Teachers’ Day", "روز معلم"), 225 to Event("Ferdowsi Day", "روز فردوسی"), 228 to Event("Khayyam Day", "روز خیام"),
+        314 to Event("Anniversary of Imam Khomeini’s passing", "رحلت امام خمینی"), 315 to Event("Khordad uprising", "قیام ۱۵ خرداد"),
+        413 to Event("Tirgan", "تیرگان"), 604 to Event("Employees’ Day", "روز کارمند"), 716 to Event("Mehregan", "مهرگان"), 720 to Event("Hafez Day", "روز حافظ"),
+        813 to Event("School Students’ Day", "روز دانش‌آموز"), 916 to Event("University Students’ Day", "روز دانشجو"), 930 to Event("Yalda Night", "شب یلدا"),
+        1110 to Event("Sadeh", "جشن سده"), 1122 to Event("Revolution Day", "پیروزی انقلاب اسلامی"), 1215 to Event("Tree Planting Day", "روز درختکاری"),
+        1229 to Event("Oil Nationalization Day", "ملی شدن صنعت نفت")
     )
-    private val lunar = mapOf(109 to "Tasu’a", 110 to "Ashura", 220 to "Arbaeen",
-        317 to "Prophet Muhammad’s birthday", 713 to "Father’s Day", 727 to "Mab’ath",
-        815 to "Mid-Sha’ban", 901 to "Beginning of Ramadan", 921 to "Martyrdom of Imam Ali",
-        1001 to "Eid al-Fitr", 1210 to "Eid al-Adha", 1218 to "Eid al-Ghadir")
+    private val lunar = mapOf(109 to Event("Tasu’a", "تاسوعا"), 110 to Event("Ashura", "عاشورا"), 220 to Event("Arbaeen", "اربعین"),
+        317 to Event("Prophet Muhammad’s birthday", "میلاد پیامبر اسلام"), 713 to Event("Father’s Day", "روز پدر"), 727 to Event("Mab’ath", "مبعث"),
+        815 to Event("Mid-Sha’ban", "نیمهٔ شعبان"), 901 to Event("Beginning of Ramadan", "آغاز ماه رمضان"), 921 to Event("Martyrdom of Imam Ali", "شهادت امام علی"),
+        1001 to Event("Eid al-Fitr", "عید فطر"), 1210 to Event("Eid al-Adha", "عید قربان"), 1218 to Event("Eid al-Ghadir", "عید غدیر"))
     fun forDate(d: Jalali): String? {
-        val solar = fixed[d.month * 100 + d.day]
+        val solar = fixed[d.month * 100 + d.day]?.title
         // Umm al-Qura dates can differ from local Iranian moon sightings.
         val islamic = runCatching {
             val h = HijrahDate.from(d.toCivil())
-            lunar[h[ChronoField.MONTH_OF_YEAR] * 100 + h[ChronoField.DAY_OF_MONTH]]
+            lunar[h[ChronoField.MONTH_OF_YEAR] * 100 + h[ChronoField.DAY_OF_MONTH]]?.title
         }.getOrNull()
-        return listOfNotNull(solar, islamic?.let { "$it (estimated)" })
+        return listOfNotNull(solar, islamic?.let { if (Display.persian) "$it (تقریبی)" else "$it (estimated)" })
             .joinToString(" • ").ifBlank { null }
     }
 

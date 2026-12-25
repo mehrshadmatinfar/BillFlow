@@ -120,4 +120,101 @@ class AppTest {
         click("Unit 2")
         ui.onNodeWithText("Omid Rahimi").assertExists()
     }
+
+    private fun menu(label: String) {
+        ui.onNodeWithContentDescription("Menu").performClick()
+        action(label)
+    }
+
+    @Test fun languageThemeAndAbout() {
+        menu("About")
+        ui.onNodeWithText("Mehrshad Matinfar").assertExists()
+        ui.onNodeWithText("Version 1.0.1").assertExists()
+        capture("about")
+        action("Source on GitHub")
+        val app = ui.activity.application
+        val shadow = org.robolectric.Shadows.shadowOf(app)
+        Assert.assertEquals("https://github.com/mehrshadmatinfar/BillFlow", shadow.nextStartedActivity.dataString)
+        action("Telegram")
+        Assert.assertEquals("https://t.me/mehrshadmatinfar", shadow.nextStartedActivity.dataString)
+        action("GitHub Issues")
+        Assert.assertEquals("https://github.com/mehrshadmatinfar/BillFlow/issues", shadow.nextStartedActivity.dataString)
+        ui.onNodeWithContentDescription("Back").performClick()
+        menu("Settings")
+        click("Dark")
+        Assert.assertEquals(ThemeMode.DARK, Display.mode)
+        capture("settings")
+        ui.onNodeWithContentDescription("Back").performClick()
+        menu("Language")
+        click("فارسی")
+        Assert.assertTrue(Display.persian)
+        ui.onNodeWithContentDescription("بازگشت").performClick()
+        ui.onNodeWithText("خالص گردش حساب").assertExists()
+        capture("persian")
+        ui.onAllNodesWithText("تقویم").onLast().performClick()
+        ui.onNodeWithText("مناسبت").assertExists()
+        capture("persian_calendar")
+        ui.runOnIdle {
+            Display.load(app)
+            Assert.assertTrue(Display.persian)
+            Assert.assertEquals(ThemeMode.DARK, Display.mode)
+            Assert.assertEquals("۱ فروردین ۱۴۰۵", Jalali(1405, 1, 1).label)
+            Assert.assertTrue(Occasions.forDate(Jalali(1405, 1, 1))!!.contains("نوروز"))
+            Assert.assertEquals("۳۰,۰۰۰,۰۰۰ تومان", 30_000_000L.money())
+        }
+        ui.onNodeWithContentDescription("منو").performClick()
+        action("زبان")
+        click("English")
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Occasion").assertExists()
+    }
+
+    @Test fun contactDirectionsAndRentRole() {
+        val party = Person(name = "Omid Rahimi", alias = "Unit 2")
+        val rent = Plan(personId = party.id, title = "Unit 2 rent", kind = Kind.RENT, incoming = true,
+            amount = 25_000_000, start = model.today, count = 12, remind = false)
+        val refund = Plan(personId = party.id, title = "Repairs", kind = Kind.OTHER, incoming = false,
+            amount = 3_000_000, start = model.today, remind = false)
+        val book = Book(people = listOf(party), plans = listOf(rent, refund), notifications = false)
+            .record(Payment(planId = rent.id, amount = 20_000_000, date = model.today))
+            .record(Payment(planId = refund.id, amount = 1_000_000, date = model.today))
+        ui.runOnIdle { model.save(book) }
+        waitForSave()
+        ui.onAllNodesWithText("People").onLast().performClick()
+        click("Unit 2")
+        ui.onNodeWithText("+19,000,000 toman").assertExists()
+        ui.onNodeWithText("Net to collect").assertExists()
+        ui.onNodeWithText("3,000,000 toman").assertExists()
+        capture("balance")
+        action("They pay me")
+        action("Collect rent")
+        ui.onNodeWithText("I am the landlord.", substring = true).assertExists()
+        ui.onNodeWithContentDescription("Back").performClick()
+        action("I pay them")
+        action("Pay rent")
+        ui.onNodeWithText("I am the tenant.", substring = true).assertExists()
+        capture("tenant")
+        ui.onNodeWithText("Amount per payment (toman)").performTextInput("8000000")
+        action("Create plan")
+        waitForSave()
+        val newPlan = model.book.plans.last()
+        Assert.assertFalse(newPlan.incoming)
+        Assert.assertEquals(Kind.RENT, newPlan.kind)
+        Assert.assertEquals(party.id, newPlan.personId)
+        Assert.assertEquals(12, newPlan.count)
+        Assert.assertEquals(-5_000_000L, model.accounts.contactBalance(party.id, model.today).netDue)
+        ui.onNodeWithContentDescription("Back").performClick()
+        action("Record money paid")
+        ui.onNodeWithText("Repairs").assertExists()
+        ui.onNodeWithText("Unit 2 rent").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Back").performClick()
+        ui.onNodeWithText("Net to pay").assertExists()
+        ui.runOnIdle {
+            Display.setLanguage(ui.activity, true)
+            Display.setTheme(ui.activity, ThemeMode.DARK)
+        }
+        ui.onNodeWithText("ماندهٔ بدهی من").assertExists()
+        ui.onAllNodesWithText("۵,۰۰۰,۰۰۰ تومان").assertCountEquals(2)
+        capture("persian_balance")
+    }
 }

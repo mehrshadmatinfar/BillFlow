@@ -87,4 +87,31 @@ class LedgerTest {
         assertEquals("989121234567", internationalNumber("۰۹۱۲ ۱۲۳ ۴۵۶۷"))
         assertEquals("44201234", internationalNumber("00 44 20 1234"))
     }
+
+    @Test fun eachContactHasIndependentCashAndDueBalances() {
+        val date = rent.start
+        val second = Person(name = "Someone else")
+        val debit = rent.copy(id = uid(), incoming = false, amount = 15_000_000)
+        val other = rent.copy(id = uid(), personId = second.id)
+        val entries = book.copy(people = listOf(tenant, second), plans = listOf(rent, debit, other))
+            .record(pay(20_000_000, 0))
+            .record(Payment(planId = debit.id, amount = 7_000_000, date = date))
+            .record(Payment(planId = other.id, amount = 1_000_000, date = date))
+        val account = entries.accounts().contactBalance(tenant.id, date)
+        assertEquals(13_000_000L, account.netPaid)
+        assertEquals(-3_000_000L, account.netDue)
+        assertEquals(DirectionTotals(20_000_000L, 5_000_000L), account.incoming)
+        assertEquals(DirectionTotals(7_000_000L, 8_000_000L), account.outgoing)
+        assertEquals(24_000_000L, entries.accounts().contactBalance(second.id, date).netDue)
+        assertEquals(7_000_000L, entries.accounts().contactBalance(tenant.id, date.atMonth(1)).netDue)
+        assertEquals(0L, entries.accounts().contactBalance(tenant.id, date.atMonth(-1)).netPaid)
+    }
+
+    @Test fun laterPaymentDoesNotEraseAnEarlierBalance() {
+        val history = book.record(Payment(planId = rent.id, amount = 5_000_000, date = rent.start.atMonth(1)))
+        val firstMonth = history.accounts().contactBalance(tenant.id, rent.start)
+        assertEquals(DirectionTotals(0, rent.amount), firstMonth.incoming)
+        assertEquals(DirectionTotals(5_000_000L, 2 * rent.amount - 5_000_000L),
+            history.accounts().contactBalance(tenant.id, rent.start.atMonth(1)).incoming)
+    }
 }

@@ -41,7 +41,7 @@ fun Calculator(vm: FlowModel) {
     val rateR = rent.toLongOrNull() ?: 0L
     val offer = runCatching { convert(input.toLong(), fromDeposit, percent, rateD, rateR) }.getOrNull()
     Form {
-        Options(listOf("Full deposit", "Full rent"), if (fromDeposit) 0 else 1) {
+        Options(listOf(word(R.string.full_deposit), word(R.string.full_rent)), if (fromDeposit) 0 else 1) {
             if (fromDeposit != (it == 0)) {
                 val equivalent = runCatching {
                     convert(input.toLong(), fromDeposit, if (fromDeposit) 100 else 0, rateD, rateR)
@@ -52,35 +52,35 @@ fun Calculator(vm: FlowModel) {
                 ratio = if (fromDeposit) 0f else 100f
             }
         }
-        MoneyField(if (fromDeposit) "Full deposit (toman)" else "Full monthly rent (toman)", input) { input = it }
+        MoneyField(if (fromDeposit) word(R.string.full_deposit_amount) else word(R.string.full_rent_amount), input) { input = it }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Deep).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Hint("Refundable deposit", color = Mint)
+            Hint(word(R.string.deposit_return), color = Color(0xFFDCEBFF))
             Text(offer?.deposit?.money() ?: "—", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Color.White.copy(alpha = .2f))
-            Hint("Monthly rent", color = Mint)
+            Hint(word(R.string.monthly_rent), color = Color(0xFFDCEBFF))
             Text(offer?.rent?.money() ?: "—", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 23.sp)
         }
         Panel {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${100 - percent}% deposit", color = Teal, fontWeight = FontWeight.SemiBold)
-                Text("$percent% rent", color = Teal, fontWeight = FontWeight.SemiBold)
+                Text(word(R.string.deposit_share, 100 - percent), color = Accent, fontWeight = FontWeight.SemiBold)
+                Text(word(R.string.rent_share, percent), color = Accent, fontWeight = FontWeight.SemiBold)
             }
             Slider(value = ratio, onValueChange = { ratio = it }, valueRange = 0f..100f)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { ratio = 0f }) { Text("All deposit") }
-                TextButton(onClick = { ratio = 50f }) { Text("50 / 50") }
-                TextButton(onClick = { ratio = 100f }) { Text("All rent") }
+                TextButton(onClick = { ratio = 0f }) { Text(word(R.string.all_deposit)) }
+                TextButton(onClick = { ratio = 50f }) { Text("50 / 50".localDigits()) }
+                TextButton(onClick = { ratio = 100f }) { Text(word(R.string.all_rent)) }
             }
-            if (offer == null) Hint("Enter valid amounts and a positive conversion rate.", color = Coral)
+            if (offer == null) Hint(word(R.string.rate_error), color = Coral)
         }
         Panel {
-            Heading("Conversion rate", "Reset") { base = "100000000"; rent = "3000000" }
-            MoneyField("Deposit (toman)", base) { base = it }
-            MoneyField("Equivalent monthly rent (toman)", rent) { rent = it }
-            Hint("The slider uses this rate. Results are rounded to the nearest toman.")
-            Primary("Save rate", rateD > 0 && rateR > 0 && !vm.busy) {
-                vm.save(vm.book.copy(rateDeposit = rateD, rateRent = rateR)) { vm.message("Rate saved") }
+            Heading(word(R.string.conversion), word(R.string.reset_rate)) { base = "100000000"; rent = "3000000" }
+            MoneyField(word(R.string.deposit), base) { base = it }
+            MoneyField(word(R.string.rent_equiv), rent) { rent = it }
+            Hint(word(R.string.rate_hint))
+            Primary(word(R.string.save_rate), rateD > 0 && rateR > 0 && !vm.busy) {
+                vm.save(vm.book.copy(rateDeposit = rateD, rateRent = rateR)) { vm.message(word(R.string.saved_rate)) }
             }
         }
     }
@@ -91,31 +91,31 @@ fun Settings(vm: FlowModel) {
     val b = vm.book
     Form {
         Panel {
-            Toggle("Payment reminders", b.notifications, "Notify me on unpaid due dates") {
+            Toggle(word(R.string.payment_reminder), b.notifications, word(R.string.notify_unpaid)) {
                 vm.save(b.copy(notifications = it))
             }
             if (!vm.allowed) {
-                Hint("Android notifications are disabled. Allow them to receive reminders.", color = Coral)
+                Hint(word(R.string.blocked), color = Coral)
                 OutlinedButton(onClick = {
                     val intent = Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, vm.app.packageName)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { vm.app.startActivity(intent) }.onFailure { vm.message("Open BillFlow in Android settings.") }
-                }) { Text("Open notification settings") }
+                    runCatching { vm.app.startActivity(intent) }.onFailure { vm.message(word(R.string.open_android)) }
+                }) { Text(word(R.string.notification_settings)) }
             }
             HorizontalDivider()
-            Toggle("Month-end charges", b.chargePrompt, "Prompt me on the last Jalali day if charges are missing.") {
+            Toggle(word(R.string.end_charges), b.chargePrompt, word(R.string.charge_prompt)) {
                 vm.save(b.copy(chargePrompt = it))
             }
             HorizontalDivider()
             var hour by remember(b.hour) { mutableFloatStateOf(b.hour.toFloat()) }
-            Heading("Daily check   " + String.format(Locale.US, "%02d:00", hour.roundToInt()))
+            Heading(word(R.string.daily) + String.format(Locale.US, "%02d:00", hour.roundToInt()).localDigits())
             Slider(value = hour, onValueChange = { hour = it }, valueRange = 0f..23f, steps = 22,
                 onValueChangeFinished = { vm.save(b.copy(hour = hour.roundToInt())) })
-            Hint("Uses your device’s local time. Android battery settings can delay alerts.")
+            Hint(word(R.string.local_time))
         }
-        Heading("Individual plans")
-        if (vm.accounts.none { it.balance > 0 }) Hint("Your open plans will appear here.")
+        Heading(word(R.string.individual))
+        if (vm.accounts.none { it.balance > 0 }) Hint(word(R.string.open_plans_hint))
         vm.accounts.filter { it.balance > 0 }.forEach { a ->
             val p = a.plan
             Panel {
@@ -147,8 +147,8 @@ fun Backup(vm: FlowModel) {
                     val bytes = Files.export(vm.book, if (protecting) password else "")
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
                 }
-                "Backup saved successfully."
-            } catch (_: Exception) { "Could not save this backup. Try a different folder." }
+                word(R.string.backup_success)
+            } catch (_: Exception) { word(R.string.backup_error) }
             loading = false
         }
     }
@@ -163,30 +163,30 @@ fun Backup(vm: FlowModel) {
                     }
                 }
             } catch (_: Exception) {
-                result = "Could not read the backup. Check your password and file. No data has changed."
+                result = word(R.string.read_error)
             } finally { loading = false }
         }
     }
     Form {
-        if (vm.damaged) Hint("Unable to read local data. Restore a backup to recover. The current file is preserved until you confirm.", color = Coral)
-        else Options(listOf("Back up", "Restore"), if (restoreMode) 1 else 0) {
+        if (vm.damaged) Hint(word(R.string.damaged), color = Coral)
+        else Options(listOf(word(R.string.back_up), word(R.string.restore)), if (restoreMode) 1 else 0) {
             if (!loading) { restoreMode = it == 1; result = ""; password = ""; repeated = "" }
         }
         Panel {
             Glyph(Icons.Rounded.FolderCopy)
-            Heading(if (restoreMode) "Load a backup" else "Save a local copy")
-            Hint("Includes contacts, photos, plans, payment history and preferences. BillFlow does not sync your data to a server.")
+            Heading(if (restoreMode) word(R.string.load) else word(R.string.local_copy))
+            Hint(word(R.string.privacy))
             if (!restoreMode) {
-                Text("${vm.people.size} contacts  •  ${vm.accounts.size} plans  •  ${vm.book.payments.size} payments")
-                Toggle("Protect with password", protecting) { protecting = it }
-                if (!protecting) Hint("Anyone with the file can read your financial and contact data.", color = Coral)
-                else Hint("Use at least eight characters. Keep this password safe. It cannot be recovered.")
+                Text(word(R.string.backup_counts, vm.people.size, vm.accounts.size, vm.book.payments.size))
+                Toggle(word(R.string.encrypt), protecting) { protecting = it }
+                if (!protecting) Hint(word(R.string.privacy_warning), color = Coral)
+                else Hint(word(R.string.password_hint))
             }
-            if (restoreMode || protecting) Field(if (restoreMode) "Password (if protected)" else "Password",
+            if (restoreMode || protecting) Field(if (restoreMode) word(R.string.if_password) else word(R.string.password),
                 password, KeyboardType.Password) { password = it }
-            if (!restoreMode && protecting) Field("Confirm password", repeated, KeyboardType.Password) { repeated = it }
-            if (restoreMode) Primary("Choose backup file", !loading && !vm.busy) { pick.launch(arrayOf("*/*")) }
-            else Primary("Save backup", !loading && (!protecting || password.length >= 8 && password == repeated)) {
+            if (!restoreMode && protecting) Field(word(R.string.confirm_password), repeated, KeyboardType.Password) { repeated = it }
+            if (restoreMode) Primary(word(R.string.choose_backup), !loading && !vm.busy) { pick.launch(arrayOf("*/*")) }
+            else Primary(word(R.string.save_backup), !loading && (!protecting || password.length >= 8 && password == repeated)) {
                 create.launch("BillFlow-" + vm.today.numeric.replace('/', '-') + ".billflow")
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -194,13 +194,12 @@ fun Backup(vm: FlowModel) {
         }
     }
     restore?.let { book ->
-        Confirm("Replace local data?", "Restore ${book.people.size} contacts, ${book.plans.size} plans and " +
-            "${book.payments.size} payments? This replaces everything currently in BillFlow.",
-            "Restore", { restore = null }) {
+        Confirm(word(R.string.replace_data), word(R.string.restore_warning, book.people.size, book.plans.size, book.payments.size),
+            word(R.string.restore), { restore = null }) {
             vm.save(book, restoring = true) {
                 vm.selected = vm.today
                 vm.show(Page.HOME)
-                vm.message("Backup restored")
+                vm.message(word(R.string.restored))
             }
         }
     }

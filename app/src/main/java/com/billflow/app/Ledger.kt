@@ -6,8 +6,8 @@ import java.util.Locale
 import java.util.UUID
 
 fun uid() = UUID.randomUUID().toString()
-fun Long.grouped(): String = NumberFormat.getIntegerInstance(Locale.US).format(this)
-fun Long.money() = "${grouped()} toman"
+fun Long.grouped(): String = NumberFormat.getIntegerInstance(Locale.US).format(this).localDigits()
+fun Long.money() = if (Display.persian) "${grouped()} تومان" else "${grouped()} toman"
 const val MAX_AMOUNT = 999_999_999_999_999L
 const val MAX_MONTHS = 600
 
@@ -20,11 +20,12 @@ data class Person(
     val photo: String = ""
 ) {
     val display get() = alias.ifBlank { name }
-    val description get() = if (alias.isBlank()) { if (bank) "Bank" else "Person" } else name
+    val description get() = if (alias.isBlank()) { if (bank) word(R.string.bank) else word(R.string.person) } else name
 }
 
-enum class Kind(val label: String) {
-    RENT("Rent"), LOAN("Installment"), CHARGE("Building charge"), OTHER("Other")
+enum class Kind(val textId: Int) {
+    RENT(R.string.rent), LOAN(R.string.installment), CHARGE(R.string.charge), OTHER(R.string.other);
+    val label get() = word(textId)
 }
 
 data class Plan(
@@ -44,10 +45,10 @@ data class Plan(
     val end get() = due(count - 1)
     val total get() = Math.multiplyExact(amount, count.toLong())
     val frequency get() = when {
-        count == 1 -> "One time"
-        interval == 1 -> "Monthly"
-        interval == 12 -> "Yearly"
-        else -> "Every $interval months"
+        count == 1 -> word(R.string.once)
+        interval == 1 -> word(R.string.monthly)
+        interval == 12 -> word(R.string.yearly)
+        else -> word(R.string.interval, interval)
     }
 }
 
@@ -85,6 +86,29 @@ data class Account(val plan: Plan, val payments: List<Payment>) {
         }
     }
     val next get() = dues.firstOrNull { !it.settled }
+}
+
+/** Keep actual cash movements separate from amounts that have reached their due date. */
+data class DirectionTotals(val paid: Long, val due: Long)
+
+data class ContactBalance(val incoming: DirectionTotals, val outgoing: DirectionTotals) {
+    val netPaid get() = incoming.paid - outgoing.paid
+    val netDue get() = incoming.due - outgoing.due
+}
+
+fun List<Account>.contactBalance(personId: String, through: Jalali): ContactBalance {
+    val mine = filter { it.plan.personId == personId }.map { account ->
+        if (account.payments.all { it.date <= through }) account
+        else account.copy(payments = account.payments.filter { it.date <= through })
+    }
+    fun totals(incoming: Boolean): DirectionTotals {
+        val accounts = mine.filter { it.plan.incoming == incoming }
+        return DirectionTotals(
+            paid = accounts.sumOf { it.paid },
+            due = accounts.sumOf { it.dues.sumOf { due -> if (due.date <= through) due.left else 0L } }
+        )
+    }
+    return ContactBalance(totals(true), totals(false))
 }
 
 data class Book(

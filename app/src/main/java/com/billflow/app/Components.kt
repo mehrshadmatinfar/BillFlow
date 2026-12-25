@@ -24,26 +24,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.window.Dialog
 
-val Teal = Color(0xFF006B60)
-val Deep = Color(0xFF0A423F)
-val Mint = Color(0xFFD4F4E9)
-val Ink = Color(0xFF172E32)
-val Muted = Color(0xFF596D72)
-val Line = Color(0xFFE0E9E8)
-val Bg = Color(0xFFF4F8F7)
-val Coral = Color(0xFFB04637)
-val Peach = Color(0xFFFFE6D8)
-val Violet = Color(0xFF5C4B9D)
-val Lilac = Color(0xFFEDE7FF)
-val Blue = Color(0xFF245DA0)
-val Sky = Color(0xFFDEEDFF)
-
-val palette = lightColorScheme(primary = Teal, onPrimary = Color.White, primaryContainer = Mint,
-    onPrimaryContainer = Deep, secondaryContainer = Mint, onSecondaryContainer = Deep,
-    secondary = Teal, background = Bg, surface = Color.White, onSurface = Ink, onBackground = Ink,
-    surfaceContainer = Bg, surfaceVariant = Bg, onSurfaceVariant = Muted, outline = Color(0xFF809290),
-    outlineVariant = Line, error = Coral)
-
 @Composable
 fun Form(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 10.dp, 20.dp, 36.dp),
@@ -52,7 +32,7 @@ fun Form(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(18.dp),
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Paper).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
@@ -68,7 +48,7 @@ fun Heading(title: String, action: String? = null, click: () -> Unit = {}) {
     Text(text, mod, fontSize = 13.sp, lineHeight = 19.sp, color = color)
 }
 
-@Composable fun Glyph(icon: ImageVector, bg: Color = Mint, tint: Color = Teal) {
+@Composable fun Glyph(icon: ImageVector, bg: Color = Mint, tint: Color = Accent) {
     Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(bg), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
     }
@@ -85,13 +65,13 @@ fun Avatar(person: Person, large: Boolean = false) {
             Modifier.size(if (large) 40.dp else 24.dp), tint = Violet)
         else Text(person.name.trim().split(" ").filter { it.isNotBlank() }.take(2)
             .joinToString("") { it.take(1).uppercase() }, fontSize = if (large) 26.sp else 16.sp,
-            fontWeight = FontWeight.Bold, color = Teal)
+            fontWeight = FontWeight.Bold, color = Accent)
     }
 }
 
 @Composable
 fun ActionRow(icon: ImageVector, title: String, sub: String = "", bg: Color = Mint,
-    tint: Color = Teal, click: () -> Unit) {
+    tint: Color = Accent, click: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = click)
         .padding(6.dp, 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -100,13 +80,13 @@ fun ActionRow(icon: ImageVector, title: String, sub: String = "", bg: Color = Mi
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold)
             if (sub.isNotBlank()) Hint(sub)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
+        Icon(if (Display.persian) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, null, tint = Muted)
     }
 }
 
 @Composable
 fun Empty(icon: ImageVector, title: String, sub: String, button: String? = null, click: () -> Unit = {}) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(22.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Paper).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Glyph(icon)
         Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
@@ -126,13 +106,13 @@ fun Primary(title: String, enabled: Boolean = true, click: () -> Unit) {
 
 @Composable
 fun Options(names: List<String>, index: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFFE6EEED)).padding(4.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)) {
         names.forEachIndexed { i, text ->
             val selected = i == index
             Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                .background(if (selected) Color.White else Color.Transparent)
+                .background(if (selected) Paper else Color.Transparent)
                 .clickable { onSelect(i) }.heightIn(min = 42.dp).padding(3.dp), contentAlignment = Alignment.Center) {
-                Text(text, fontSize = 14.sp, color = if (selected) Teal else Muted, fontWeight = FontWeight.SemiBold)
+                Text(text, fontSize = 14.sp, color = if (selected) Accent else Muted, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -159,7 +139,7 @@ private object Thousands : VisualTransformation {
                 append(c)
             }
         }
-        return TransformedText(androidx.compose.ui.text.AnnotatedString(out), object : OffsetMapping {
+        return TransformedText(androidx.compose.ui.text.AnnotatedString(out.localDigits()), object : OffsetMapping {
             override fun originalToTransformed(offset: Int) = if (offset == 0) 0 else
                 offset + (n - 1) / 3 - (n - offset) / 3
             override fun transformedToOriginal(offset: Int) = out.take(offset).count { it != ',' }
@@ -194,7 +174,7 @@ fun MoneyField(label: String, value: String, set: (String) -> Unit) =
 fun Confirm(title: String, text: String, accept: String, dismiss: () -> Unit, confirm: () -> Unit) {
     AlertDialog(onDismissRequest = dismiss, title = { Text(title) }, text = { Text(text) },
         confirmButton = { TextButton(onClick = confirm) { Text(accept) } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } })
+        dismissButton = { TextButton(onClick = dismiss) { Text(word(R.string.cancel)) } })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -205,25 +185,25 @@ fun AddSheet(vm: FlowModel, date: Jalali, close: () -> Unit) {
         PersonDialog(vm, null, close) { close() }
         return
     }
-    ModalBottomSheet(onDismissRequest = close, containerColor = Color.White,
+    ModalBottomSheet(onDismissRequest = close, containerColor = Paper,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 28.dp)) {
-            Heading("Add to BillFlow")
+            Heading(word(R.string.add_to_app))
             Hint(date.label)
-            ActionRow(Icons.Rounded.House, "Rent", "Set up monthly rent") { close(); vm.add(Kind.RENT, date = date) }
-            ActionRow(Icons.Rounded.AccountBalance, "Installment", "Loan or scheduled payment", Lilac, Violet) {
+            ActionRow(Icons.Rounded.House, word(R.string.rent), word(R.string.rent_directions)) { close(); vm.add(Kind.RENT, date = date) }
+            ActionRow(Icons.Rounded.AccountBalance, word(R.string.installment), word(R.string.loan_hint), Lilac, Violet) {
                 close(); vm.add(Kind.LOAN, date = date)
             }
-            ActionRow(Icons.Rounded.Apartment, "Building charges", "Apply to selected people", Peach, Coral) {
+            ActionRow(Icons.Rounded.Apartment, word(R.string.charges), word(R.string.apply_people), Peach, Coral) {
                 close(); vm.push(Screen(Page.CHARGES, date = date))
             }
-            ActionRow(Icons.Rounded.SwapVert, "Other entry", "One time or recurring", Sky, Blue) {
+            ActionRow(Icons.Rounded.SwapVert, word(R.string.other_entry), word(R.string.one_or_recurring), Sky, Blue) {
                 close(); vm.add(Kind.OTHER, date = date)
             }
-            ActionRow(Icons.Rounded.Payments, "Record payment", "Partial or full payment") {
+            ActionRow(Icons.Rounded.Payments, word(R.string.record), word(R.string.part_or_full)) {
                 close(); vm.push(Screen(Page.PAY))
             }
-            ActionRow(Icons.Rounded.PersonAdd, "Person or bank", bg = Lilac, tint = Violet) { contact = true }
+            ActionRow(Icons.Rounded.PersonAdd, word(R.string.person_bank), bg = Lilac, tint = Violet) { contact = true }
         }
     }
 }

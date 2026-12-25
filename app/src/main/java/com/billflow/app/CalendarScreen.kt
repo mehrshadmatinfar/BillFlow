@@ -30,16 +30,16 @@ fun MonthBar(date: Jalali, select: (Jalali) -> Unit, choose: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = { select(date.atMonth(-1)) }, enabled = date.key > Jalali.YEARS.first * 12) {
-            Icon(Icons.Rounded.ChevronLeft, "Previous month")
+            Icon(if (Display.persian) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft, word(R.string.previous_month))
         }
         Row(Modifier.clip(CircleShape).clickable(onClick = choose).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Rounded.CalendarMonth, null, tint = Teal, modifier = Modifier.size(19.dp))
+            Icon(Icons.Rounded.CalendarMonth, null, tint = Accent, modifier = Modifier.size(19.dp))
             Text(date.heading, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Icon(Icons.Rounded.ExpandMore, "Choose date", tint = Muted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.ExpandMore, word(R.string.choose_date), tint = Muted, modifier = Modifier.size(18.dp))
         }
         IconButton(onClick = { select(date.atMonth(1)) }, enabled = date.key < Jalali.YEARS.last * 12 + 11) {
-            Icon(Icons.Rounded.ChevronRight, "Next month")
+            Icon(if (Display.persian) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, word(R.string.next_month))
         }
     }
 }
@@ -52,8 +52,10 @@ fun MonthGrid(selected: Jalali, entries: List<Due>, select: (Jalali) -> Unit) {
     val dates = remember(first) { (1..first.length).map { first.copy(day = it) } }
     val occasions = remember(first) { dates.filter { Occasions.forDate(it) != null }.toSet() }
     Row(Modifier.fillMaxWidth()) {
-        listOf("Sa", "Su", "Mo", "Tu", "We", "Th", "Fr").forEach {
-            Text(it, Modifier.weight(1f), color = if (it == "Fr") Coral else Muted, fontSize = 12.sp,
+        val weekdays = if (Display.persian) listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+            else listOf("Sa", "Su", "Mo", "Tu", "We", "Th", "Fr")
+        weekdays.forEach {
+            Text(it, Modifier.weight(1f), color = if (it == weekdays.last()) Coral else Muted, fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         }
     }
@@ -64,15 +66,15 @@ fun MonthGrid(selected: Jalali, entries: List<Due>, select: (Jalali) -> Unit) {
                 if (d == null) Spacer(Modifier.weight(1f)) else {
                     val on = selected == d
                     val dues = entries.filter { it.date == d && !it.settled }
-                    val bg = when { on -> Teal; d == today -> Mint; else -> Color.Transparent }
+                    val bg = when { on -> Accent; d == today -> Mint; else -> Color.Transparent }
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(bg)
                         .clickable { select(d) }.height(44.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center) {
-                        Text(d.day.toString(), fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                            color = when { on -> Color.White; i == 6 -> Coral; else -> Ink })
+                        Text(d.day.toString().localDigits(), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            color = when { on -> MaterialTheme.colorScheme.onPrimary; i == 6 -> Coral; else -> Ink })
                         Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             if (d in occasions) Dot(if (on) Color(0xFFFFCF84) else Color(0xFFD98615))
-                            if (dues.any { it.plan.incoming }) Dot(if (on) Mint else Teal)
+                            if (dues.any { it.plan.incoming }) Dot(if (on) Mint else Accent)
                             if (dues.any { !it.plan.incoming }) Dot(if (on) Peach else Coral)
                         }
                     }
@@ -97,24 +99,24 @@ fun DatePicker(initial: Jalali, dismiss: () -> Unit, select: (Jalali) -> Unit) {
         Surface(Modifier.widthIn(max = 468.dp).fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(26.dp)) {
             Column(Modifier.padding(16.dp)) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    Heading("Jalali date", "Today") { value = Jalali.today().numeric; mode = 0 }
-                    Field("Year / month / day", value, limit = 10) { value = it }
-                    if (current == null) Hint("Use a date like 1404/06/23 (years 1250–1599).", color = Coral)
+                    Heading(word(R.string.jalali_date), word(R.string.today)) { value = Jalali.today().numeric; mode = 0 }
+                    Field(word(R.string.date_format), value, limit = 10) { value = it }
+                    if (current == null) Hint(word(R.string.date_range), color = Coral)
                     Spacer(Modifier.height(12.dp))
-                    Options(listOf("Calendar", "Occasions", "Month & year"), mode) { mode = it }
+                    Options(listOf(word(R.string.calendar), word(R.string.occasions), word(R.string.month_year)), mode) { mode = it }
                     MonthBar(chosen, { value = it.numeric }, { mode = if (mode == 2) 0 else 2 })
                     when (mode) {
                         0 -> {
                             MonthGrid(chosen, emptyList()) { value = it.numeric }
-                            Occasions.forDate(chosen)?.let { Hint(it, color = Teal) }
+                            Occasions.forDate(chosen)?.let { Hint(it, color = Accent) }
                         }
                         1 -> {
-                            Hint("Iranian occasions in ${chosen.year}. Lunar dates are estimates.")
+                            Hint(word(R.string.occasion_note, chosen.year))
                             val days = remember(chosen.year) { Occasions.inYear(chosen.year) }
                             days.forEach { (date, title) ->
                                 Row(Modifier.fillMaxWidth().clickable { value = date.numeric; mode = 0 }.padding(10.dp)) {
                                     Text(title, Modifier.weight(1f), fontSize = 14.sp)
-                                    Hint("${date.day} ${date.monthName}", color = Teal)
+                                    Hint("${date.day} ${date.monthName}".localDigits(), color = Accent)
                                 }
                             }
                         }
@@ -122,10 +124,10 @@ fun DatePicker(initial: Jalali, dismiss: () -> Unit, select: (Jalali) -> Unit) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceEvenly) {
                                 IconButton(onClick = { value = chosen.atMonth(-12).numeric },
-                                    enabled = chosen.year > Jalali.YEARS.first) { Icon(Icons.Rounded.Remove, "Previous year") }
-                                Text(chosen.year.toString(), fontSize = 20.sp)
+                                    enabled = chosen.year > Jalali.YEARS.first) { Icon(Icons.Rounded.Remove, word(R.string.previous_year)) }
+                                Text(chosen.year.toString().localDigits(), fontSize = 20.sp)
                                 IconButton(onClick = { value = chosen.atMonth(12).numeric },
-                                    enabled = chosen.year < Jalali.YEARS.last) { Icon(Icons.Rounded.Add, "Next year") }
+                                    enabled = chosen.year < Jalali.YEARS.last) { Icon(Icons.Rounded.Add, word(R.string.next_year)) }
                             }
                             Jalali.months.chunked(2).forEachIndexed { i, pair ->
                                 Row { pair.forEachIndexed { j, name ->
@@ -139,8 +141,8 @@ fun DatePicker(initial: Jalali, dismiss: () -> Unit, select: (Jalali) -> Unit) {
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = dismiss) { Text("Cancel") }
-                    Button(onClick = { current?.let(select) }, enabled = current != null) { Text("Use date") }
+                    TextButton(onClick = dismiss) { Text(word(R.string.cancel)) }
+                    Button(onClick = { current?.let(select) }, enabled = current != null) { Text(word(R.string.use_date)) }
                 }
             }
         }
@@ -150,7 +152,7 @@ fun DatePicker(initial: Jalali, dismiss: () -> Unit, select: (Jalali) -> Unit) {
 @Composable
 fun DateField(title: String, date: Jalali, change: (Jalali) -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    ActionRow(Icons.Rounded.CalendarMonth, title, "${date.label}  •  ${date.numeric}") { picking = true }
+    ActionRow(Icons.Rounded.CalendarMonth, title, "${date.label}  •  ${date.numeric.localDigits()}") { picking = true }
     if (picking) DatePicker(date, { picking = false }) { change(it); picking = false }
 }
 
@@ -163,25 +165,25 @@ fun CalendarScreen(vm: FlowModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White).padding(10.dp)) {
+            Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Paper).padding(10.dp)) {
                 MonthBar(date, { vm.selected = it }, { picking = true })
                 MonthGrid(date, month) { vm.selected = it }
                 Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Dot(Teal); Hint("Collect"); Dot(Coral); Hint("Pay"); Dot(Color(0xFFD98615)); Hint("Occasion")
+                    Dot(Accent); Hint(word(R.string.collect)); Dot(Coral); Hint(word(R.string.pay)); Dot(Color(0xFFD98615)); Hint(word(R.string.occasion))
                 }
             }
         }
         item {
-            Heading(date.label, "Today") { vm.selected = vm.today }
-            Hint(date.toCivil().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)))
-            Occasions.forDate(date)?.let { Text(it, color = Teal, fontWeight = FontWeight.SemiBold) }
+            Heading(date.label, word(R.string.today)) { vm.selected = vm.today }
+            Hint(date.toCivil().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Display.locale)).localDigits())
+            Occasions.forDate(date)?.let { Text(it, color = Accent, fontWeight = FontWeight.SemiBold) }
         }
         items(day) { DueRow(vm, it) }
         item {
-            if (day.isEmpty()) Hint("No bills due on this date.")
+            if (day.isEmpty()) Hint(word(R.string.nothing_due))
             TextButton(onClick = { vm.add(Kind.OTHER, date = date) }) {
-                Icon(Icons.Rounded.Add, null); Text("Add for ${date.day} ${date.monthName}")
+                Icon(Icons.Rounded.Add, null); Text(word(R.string.add_for_date, date.day, date.monthName))
             }
         }
     }

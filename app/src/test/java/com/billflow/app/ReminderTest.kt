@@ -14,6 +14,26 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ReminderTest {
+    @Test fun changingLanguageRefreshesNotificationWithoutDuplicatingIt() {
+        val ctx = RuntimeEnvironment.getApplication()
+        shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = ctx.getSystemService(NotificationManager::class.java)
+        val tenant = Person(name = "سارا")
+        val plan = Plan(personId = tenant.id, title = "اجاره", kind = Kind.RENT, incoming = true,
+            amount = 25_000_000L, start = Jalali.today())
+        val book = Book(people = listOf(tenant), plans = listOf(plan), hour = 0)
+        Reminders.refresh(ctx, book)
+        val before = manager.activeNotifications.single()
+        assertTrue(before.notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("due today"))
+        Display.setLanguage(ctx, true)
+        Reminders.refresh(ctx, book)
+        val after = manager.activeNotifications.single()
+        assertEquals(before.tag, after.tag)
+        assertEquals("سررسید امروز • اجاره", after.notification.extras.getCharSequence(Notification.EXTRA_TITLE))
+        assertTrue(after.notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+            .contains("۲۵,۰۰۰,۰۰۰ تومان"))
+    }
+
     @Test fun onlyOpenDueTodayIsNotified() {
         val ctx = RuntimeEnvironment.getApplication()
         shadowOf(ctx).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

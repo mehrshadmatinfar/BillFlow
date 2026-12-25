@@ -29,7 +29,8 @@ fun EditPlan(vm: FlowModel, s: Screen) {
     var person by rememberSaveable { mutableStateOf(old?.personId ?: s.person) }
     var kind by rememberSaveable { mutableStateOf(startKind) }
     var title by rememberSaveable { mutableStateOf(old?.title ?: if (kind == Kind.OTHER) "" else kind.label) }
-    var incoming by rememberSaveable { mutableStateOf(old?.incoming ?: (kind != Kind.LOAN)) }
+    var incoming by rememberSaveable { mutableStateOf(old?.incoming ?: s.incoming ?: (kind != Kind.LOAN)) }
+    var choseDirection by rememberSaveable { mutableStateOf(s.incoming != null || old != null) }
     var amount by rememberSaveable { mutableStateOf(old?.amount?.toString().orEmpty()) }
     var start by rememberSaveable { mutableStateOf((old?.start ?: s.date ?: vm.today).numeric) }
     var repeat by rememberSaveable { mutableStateOf(old?.let { it.count > 1 } ?: (kind != Kind.OTHER)) }
@@ -47,7 +48,15 @@ fun EditPlan(vm: FlowModel, s: Screen) {
     val linked = old != null && vm.book.payments.any { it.planId == old.id }
 
     Form {
-        Options(listOf("To collect", "To pay"), if (incoming) 0 else 1) { incoming = it == 0 }
+        Options(if (kind == Kind.RENT) listOf(word(R.string.receive_rent), word(R.string.send_rent)) else
+            listOf(word(R.string.incoming), word(R.string.outgoing)), if (incoming) 0 else 1) {
+            incoming = it == 0
+            choseDirection = true
+        }
+        if (kind == Kind.RENT) {
+            Hint(if (incoming) word(R.string.rent_owner_detail)
+                else word(R.string.rent_tenant_detail))
+        }
         Panel {
             ContactPicker(vm, person) { person = it }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -56,41 +65,41 @@ fun EditPlan(vm: FlowModel, s: Screen) {
                         if (title.isBlank() || title == kind.label) title = k.label.takeIf { k != Kind.OTHER }.orEmpty()
                         kind = k
                         if (old == null) {
-                            incoming = k != Kind.LOAN
+                            if (!choseDirection) incoming = k != Kind.LOAN
                             repeat = k == Kind.RENT || k == Kind.LOAN
                         }
                     }, label = { Text(k.label) })
                 }
             }
-            Field("Title", title) { title = it }
-            MoneyField(if (repeat) "Amount per payment (toman)" else "Amount (toman)", amount) { amount = it }
-            DateField(if (repeat) "First due date" else "Due date", date) { start = it.numeric }
+            Field(word(R.string.title_label), title) { title = it }
+            MoneyField(if (repeat) word(R.string.per_payment) else word(R.string.amount), amount) { amount = it }
+            DateField(if (repeat) word(R.string.first_due) else word(R.string.due_date), date) { start = it.numeric }
         }
         Panel {
-            Toggle("Repeat", repeat, "Use the same Jalali day each time") { repeat = it }
+            Toggle(word(R.string.repeat_entry), repeat, word(R.string.repeat_same_day)) { repeat = it }
             if (repeat) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Field("Payments", count, KeyboardType.Number, 3, Modifier.weight(1f)) { count = it }
-                    Field("Every (months)", gap, KeyboardType.Number, 2, Modifier.weight(1f)) { gap = it }
+                    Field(word(R.string.payments), count, KeyboardType.Number, 3, Modifier.weight(1f)) { count = it }
+                    Field(word(R.string.month_interval), gap, KeyboardType.Number, 2, Modifier.weight(1f)) { gap = it }
                 }
                 if (end != null && n >= 2) {
-                    Hint("Last deadline   •   ${end.label}")
-                    Text("Total   " + (n * value).money(), color = Teal, fontWeight = FontWeight.SemiBold)
-                    if (date.day > 29) Hint("Shorter months use their final day.")
-                } else Hint("Enter 2–600 payments, 1–12 months apart, ending by 1599.", color = Coral)
+                    Hint(word(R.string.last_due, end.label))
+                    Text(word(R.string.total) + (n * value).money(), color = Accent, fontWeight = FontWeight.SemiBold)
+                    if (date.day > 29) Hint(word(R.string.short_months))
+                } else Hint(word(R.string.valid_schedule), color = Coral)
             } else if (old == null) {
-                Toggle(if (incoming) "Already received" else "Already paid", settled,
-                    "Record the full amount on the selected date") { settled = it }
-                if (settled && date > vm.today) Hint("Choose today or an earlier date.", color = Coral)
+                Toggle(if (incoming) word(R.string.already_received) else word(R.string.already_paid), settled,
+                    word(R.string.record_full)) { settled = it }
+                if (settled && date > vm.today) Hint(word(R.string.no_future), color = Coral)
             }
-            if (repeat || !settled) Toggle("Remind me on the due date", notify,
-                if (vm.book.notifications) "Only while a balance is open" else "Global reminders are off") { notify = it }
-            Field("Notes (optional)", note, limit = 4000) { note = it }
+            if (repeat || !settled) Toggle(word(R.string.remind_due), notify,
+                if (vm.book.notifications) word(R.string.while_open) else word(R.string.global_off)) { notify = it }
+            Field(word(R.string.notes), note, limit = 4000) { note = it }
         }
-        if (linked) Hint("Existing payments stay on this plan. Schedule changes can reallocate amounts between months.")
+        if (linked) Hint(word(R.string.changes_note))
         val valid = title.isNotBlank() && person.isNotEmpty() && value > 0 && end != null &&
             (!repeat || n >= 2) && (repeat || !settled || date <= vm.today)
-        Primary(if (old == null) "Create plan" else "Save changes", valid && !vm.busy) {
+        Primary(if (old == null) word(R.string.create_plan) else word(R.string.save_changes), valid && !vm.busy) {
             val p = Plan(old?.id ?: uid(), person, title.trim(), kind, incoming, value, date,
                 n, interval, notify, note.trim())
             val base = vm.book
@@ -98,10 +107,13 @@ fun EditPlan(vm: FlowModel, s: Screen) {
             var b = base.copy(plans = list)
             if (old == null && !repeat && settled) b = b.record(Payment(planId = p.id, amount = value, date = date))
             if (linked && runCatching { b.account(p).balance >= 0 }.getOrDefault(false).not()) {
-                vm.message("This schedule conflicts with existing payments. Review the history first.")
+                vm.message(word(R.string.conflict))
             } else vm.save(b) {
                 vm.back()
-                if (old == null) vm.push(Screen(Page.PLAN, p.id))
+                if (old == null) {
+                    vm.selectProfileDirection(p.personId, p.incoming)
+                    vm.push(Screen(Page.PLAN, p.id))
+                }
             }
         }
     }
@@ -125,9 +137,9 @@ fun Plans(vm: FlowModel) {
     }.sortedBy { it.next?.date ?: it.plan.end }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 6.dp, 18.dp, 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Options(listOf("Open", "Overdue", "Settled", "All"), filter) { filter = it } }
+        item { Options(listOf(word(R.string.open_filter), word(R.string.overdue), word(R.string.settled), word(R.string.all_filter)), filter) { filter = it } }
         if (vm.accounts.isNotEmpty()) item {
-            Field("Find a plan or contact", search) { search = it }
+            Field(word(R.string.find_plan), search) { search = it }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Kind.entries.forEach { k ->
                     FilterChip(kind == k, onClick = { kind = if (kind == k) null else k }, label = { Text(k.label) })
@@ -135,8 +147,8 @@ fun Plans(vm: FlowModel) {
             }
         }
         if (list.isEmpty()) item {
-            Empty(Icons.AutoMirrored.Rounded.EventNote, "No plans here", "Create a schedule for money you pay or collect.",
-                "New plan") { vm.add(Kind.OTHER) }
+            Empty(Icons.AutoMirrored.Rounded.EventNote, word(R.string.empty_plans), word(R.string.new_schedule_hint),
+                word(R.string.new_plan)) { vm.add(Kind.OTHER) }
         }
         items(list, key = { it.plan.id }) { PlanRow(vm, it) }
     }
@@ -153,17 +165,17 @@ fun PlanRow(vm: FlowModel, a: Account, click: () -> Unit = { vm.push(Screen(Page
                 Text(p.title, fontWeight = FontWeight.Bold)
                 Hint("${who.display}  •  ${p.frequency}")
             }
-            Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
+            Icon(if (Display.persian) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, null, tint = Muted)
         }
         if (p.count > 1 || a.paid > 0) LinearProgressIndicator(
             progress = { a.paid.toFloat() / p.total }, modifier = Modifier.fillMaxWidth(), trackColor = Line)
         val next = a.next
-        if (next == null) Text("Settled", color = Teal, fontWeight = FontWeight.Medium)
+        if (next == null) Text(word(R.string.settled), color = Accent, fontWeight = FontWeight.Medium)
         else {
-            val verb = if (p.incoming) "Collect" else "Pay"
+            val verb = if (p.incoming) word(R.string.collect) else word(R.string.pay)
             Text("$verb  " + vm.amount(next.left), fontWeight = FontWeight.SemiBold,
-                color = if (p.incoming) Teal else Coral)
-            Hint((if (next.date < vm.today) "Overdue" else "Due") + "  •  ${next.date.label}  •  ${next.index + 1} of ${p.count}",
+                color = if (p.incoming) Income else Coral)
+            Hint((if (next.date < vm.today) word(R.string.overdue) else word(R.string.due)) + word(R.string.progress, next.date.label, next.index + 1, p.count),
                 color = if (next.date < vm.today) Coral else Muted)
         }
     }
@@ -172,7 +184,7 @@ fun PlanRow(vm: FlowModel, a: Account, click: () -> Unit = { vm.push(Screen(Page
 @Composable
 fun PlanDetail(vm: FlowModel, s: Screen) {
     val a = vm.accounts.firstOrNull { it.plan.id == s.id }
-    if (a == null) { Empty(Icons.Rounded.SearchOff, "Plan unavailable", "This plan may have been deleted."); return }
+    if (a == null) { Empty(Icons.Rounded.SearchOff, word(R.string.unavailable), word(R.string.may_deleted)); return }
     val p = a.plan
     val who = vm.people.getValue(p.personId)
     var deleting by remember { mutableStateOf(false) }
@@ -182,71 +194,71 @@ fun PlanDetail(vm: FlowModel, s: Screen) {
     val focused = s.target?.let { a.dues.getOrNull(it) }?.takeUnless { it.settled } ?: next
     fun settleDue(d: Due) {
         settle = Payment(planId = p.id, amount = d.left, date = vm.today, target = d.index,
-            note = "Settled ${d.date.heading}")
+            note = word(R.string.settled_month, d.date.heading))
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 6.dp, 18.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Panel {
-                Heading(p.title, "Edit") { vm.push(Screen(Page.EDIT, p.id)) }
+                Heading(p.title, word(R.string.edit)) { vm.push(Screen(Page.EDIT, p.id)) }
                 Row(Modifier.fillMaxWidth().clickable { vm.push(Screen(Page.PROFILE, who.id)) },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Avatar(who)
                     Column(Modifier.weight(1f)) { Text(who.display); Hint(who.description) }
-                    Icon(Icons.Rounded.ChevronRight, null)
+                    Icon(if (Display.persian) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, null)
                 }
-                Hint("${p.kind.label}  •  ${p.frequency}  •  ${p.count} × ${vm.amount(p.amount)}")
+                Hint("${p.kind.label}  •  ${p.frequency}  •  ${p.count.toString().localDigits()} × ${vm.amount(p.amount)}")
                 Hint(if (p.count == 1) p.start.label else "${p.start.label} – ${p.end.label}")
                 if (p.note.isNotBlank()) Text(p.note)
                 HorizontalDivider()
-                Hint(if (p.incoming) "Remaining to collect" else "Remaining to pay")
-                Text(vm.amount(a.balance), fontSize = 23.sp, color = if (p.incoming) Teal else Coral, fontWeight = FontWeight.Bold)
+                Hint(if (p.incoming) word(R.string.remaining_in) else word(R.string.remaining_out))
+                Text(vm.amount(a.balance), fontSize = 23.sp, color = if (p.incoming) Income else Coral, fontWeight = FontWeight.Bold)
                 LinearProgressIndicator(progress = { a.paid.toFloat() / p.total },
                     modifier = Modifier.fillMaxWidth(), trackColor = Line)
-                Hint("${vm.amount(a.paid)} of ${vm.amount(p.total)} settled")
+                Hint(word(R.string.settled_progress, vm.amount(a.paid), vm.amount(p.total)))
                 if (focused != null) {
-                    Text("Due ${focused.date.label}  •  ${vm.amount(focused.left)}", fontWeight = FontWeight.Medium)
-                    Primary("Record payment") { vm.push(Screen(Page.PAY, p.id)) }
+                    Text(word(R.string.focused_due, focused.date.label, vm.amount(focused.left)), fontWeight = FontWeight.Medium)
+                    Primary(word(R.string.record)) { vm.push(Screen(Page.PAY, p.id)) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        if (p.count > 1) TextButton(onClick = { settleDue(focused) }) { Text("Settle month") }
+                        if (p.count > 1) TextButton(onClick = { settleDue(focused) }) { Text(word(R.string.settle_month)) }
                         TextButton(onClick = { settle = Payment(planId = p.id, amount = a.balance,
-                            date = vm.today, note = "Settled in full") }) { Text("Settle in full") }
+                            date = vm.today, note = word(R.string.settled_full)) }) { Text(word(R.string.settle_full)) }
                     }
-                } else Text("Settled in full", fontWeight = FontWeight.SemiBold, color = Teal)
-                Toggle("Due-date reminder", p.remind) { on ->
+                } else Text(word(R.string.settled_full), fontWeight = FontWeight.SemiBold, color = Accent)
+                Toggle(word(R.string.due_reminder), p.remind) { on ->
                     vm.save(vm.book.copy(plans = vm.book.plans.map { if (it.id == p.id) p.copy(remind = on) else it }))
                 }
             }
         }
-        item { Options(listOf("Schedule", "Payments (${a.payments.size})"), if (history) 1 else 0) { history = it == 1 } }
+        item { Options(listOf(word(R.string.schedule), word(R.string.count_payments, a.payments.size)), if (history) 1 else 0) { history = it == 1 } }
         if (history) {
-            if (a.payments.isEmpty()) item { Hint("No payments recorded.") }
+            if (a.payments.isEmpty()) item { Hint(word(R.string.no_payments)) }
             items(a.payments.reversed().sortedByDescending { it.date }, key = { it.id }) { PaymentRow(vm, it, p) }
         } else items(a.dues) { d ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(14.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Paper).padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("${d.index + 1}.  ${d.date.label}", fontWeight = FontWeight.SemiBold)
+                        Text("${(d.index + 1).toString().localDigits()}.  ${d.date.label}", fontWeight = FontWeight.SemiBold)
                         val overdue = d.date < vm.today && !d.settled
-                        Hint(if (d.settled) "Settled" else (if (overdue) "Overdue  •  " else "") + vm.amount(d.left) + " left",
-                            color = if (overdue) Coral else Teal)
-                        if (!d.settled && d.paid > 0L) Hint("${vm.amount(d.paid)} paid")
+                        Hint(if (d.settled) word(R.string.settled) else (if (overdue) word(R.string.past_due) else "") + vm.amount(d.left) + word(R.string.left),
+                            color = if (overdue) Coral else Accent)
+                        if (!d.settled && d.paid > 0L) Hint(word(R.string.paid_amount, vm.amount(d.paid)))
                     }
-                    if (!d.settled) TextButton(onClick = { settleDue(d) }) { Text("Settle") }
-                    else Icon(Icons.Rounded.CheckCircle, "Paid", tint = Teal)
+                    if (!d.settled) TextButton(onClick = { settleDue(d) }) { Text(word(R.string.settle)) }
+                    else Icon(Icons.Rounded.CheckCircle, word(R.string.paid), tint = Accent)
                 }
             }
         }
-        item { TextButton(onClick = { deleting = true }) { Text("Delete plan", color = Coral) } }
+        item { TextButton(onClick = { deleting = true }) { Text(word(R.string.delete_plan), color = Coral) } }
     }
-    if (deleting) Confirm("Delete this plan?", "This removes the schedule and all ${a.payments.size} payments.",
-        "Delete", { deleting = false }) {
+    if (deleting) Confirm(word(R.string.delete_confirm), word(R.string.delete_warning, a.payments.size),
+        word(R.string.delete), { deleting = false }) {
         vm.save(vm.book.copy(plans = vm.book.plans - p, payments = vm.book.payments.filterNot { it.planId == p.id })) { vm.back() }
     }
     settle?.let { payment ->
-        Confirm(payment.note + "?", "Record ${payment.amount.money()} for ${who.display} on ${vm.today.label}?",
-            "Confirm", { settle = null }) {
-            vm.save(vm.book.record(payment)) { settle = null; vm.message("Payment recorded") }
+        Confirm(payment.note + "?", word(R.string.delete_payment_confirm, payment.amount.money(), who.display, vm.today.label),
+            word(R.string.confirm), { settle = null }) {
+            vm.save(vm.book.record(payment)) { settle = null; vm.message(word(R.string.payment_recorded)) }
         }
     }
 }

@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="500" android:viewportHeight="500">
+    <group android:translateY="14">
+        <path android:pathData="M96.5,264 L96.5,149 139,117 139,56 181.3,56 181.3,86 252.6,33.3 354,110 C379,129 387,158 379,191 C371,221 342,245 310,254 C351,226 363,172 325,138 L252.6,85.5 145,164 Q138.5,166 138.5,170 L138.5,222 Q113,239 96.5,264Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="322" android:startY="115" android:endX="387" android:endY="214" android:startColor="#007cff" android:endColor="#0045a8"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M96.5,434.2 L96.5,356 C99,307 156,266 207,264 C160,282 138.5,313 138.5,350 L138.5,391.7 307,391.7 C341,391.7 366.5,365 366.5,333 C366.5,311 355,292 338,281 L369,251 C395,273 408.7,300 408.7,333 C408.7,388 363,434.2 307,434.2Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="189" android:startY="300" android:endX="215" android:endY="393" android:startColor="#004ab3" android:endColor="#007cff"/>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M337,281 L369,251 C395,273 408.7,300 408.7,333 C408.7,388 363,434.2 307,434.2 L307,391.7 C341,391.7 366.5,365 366.5,333 C366.5,311 355,292 337,281Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="358" android:startY="248" android:endX="408" android:endY="306" android:startColor="#004db5" android:endColor="#007cff"/>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#007cff" android:pathData="M96.5,405 L96.5,353 C96.5,289 139,242 210,221 C256,208 291,199 306.4,167.5 C314,216 286,241 245,251 C170,270 102,304 96.5,405Z"/>
+        <path android:fillColor="#007cff" android:pathData="M356,112 C386,161 382,232 299,263 C262,278 225,280 200,301 C182,316 173,341 179,365 C200,334 246,327 289,312 C341,295 368,269 383,228 C401,180 387,141 356,112Z"/>
+    </group>
+</vector>

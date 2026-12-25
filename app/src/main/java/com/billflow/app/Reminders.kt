@@ -43,7 +43,7 @@ object Reminders {
 
     @Synchronized fun refresh(c: Context, book: Book) {
         val manager = c.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Due dates", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, word(R.string.due_dates), NotificationManager.IMPORTANCE_DEFAULT))
         val alarms = c.getSystemService(AlarmManager::class.java)
         val alarm = PendingIntent.getBroadcast(c, 1, Intent(c, ReminderReceiver::class.java).setAction(CHECK_DUE), FLAGS)
         if (!book.notifications || !available(c)) {
@@ -83,10 +83,10 @@ object Reminders {
             val plan = account.plan
             if (!plan.remind) continue
             val due = account.dues.firstOrNull { it.date == today && !it.settled } ?: continue
-            val verb = if (plan.incoming) "Collect" else "Pay"
-            post(plan.id, "${plan.title} due today", "$verb ${due.left.money()} • ${book.byId(plan.personId).display}")
+            val verb = if (plan.incoming) word(R.string.collect) else word(R.string.pay)
+            post(plan.id, word(R.string.due_today, plan.title), "$verb ${due.left.money()} • ${book.byId(plan.personId).display}")
         }
-        if (book.needsCharge(today)) post("charges", "Month-end charges", "Set building charges for ${today.heading}.")
+        if (book.needsCharge(today)) post("charges", word(R.string.end_charges), word(R.string.set_month_charge, today.heading))
         visible.values.forEach { if (it.tag !in active) manager.cancel(it.tag, it.id) }
         prefs.edit().putString("date", today.numeric).putStringSet("ids", sent.intersect(active)).apply()
     }

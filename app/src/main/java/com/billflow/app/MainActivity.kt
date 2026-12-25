@@ -58,24 +58,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Page(val title: String, val icon: ImageVector) {
-    HOME("Home", Icons.Rounded.Home),
-    CALENDAR("Calendar", Icons.Rounded.CalendarMonth),
-    PLANS("Plans", Icons.AutoMirrored.Rounded.ReceiptLong),
-    PEOPLE("People", Icons.Rounded.People),
-    CALCULATOR("Deposit & rent", Icons.Rounded.Calculate),
-    HISTORY("Payment history", Icons.Rounded.History),
-    CHARGES("Building charges", Icons.Rounded.Apartment),
-    BACKUP("Backup & restore", Icons.Rounded.FolderCopy),
-    SETTINGS("Reminders", Icons.Rounded.Notifications),
-    PROFILE("Profile", Icons.Rounded.Person),
-    PLAN("Plan details", Icons.AutoMirrored.Rounded.EventNote),
-    EDIT("New plan", Icons.Rounded.Add),
-    PAY("Record payment", Icons.Rounded.Payments)
+enum class Page(val textId: Int, val icon: ImageVector) {
+    HOME(R.string.home, Icons.Rounded.Home),
+    CALENDAR(R.string.calendar, Icons.Rounded.CalendarMonth),
+    PLANS(R.string.plans, Icons.AutoMirrored.Rounded.ReceiptLong),
+    PEOPLE(R.string.people, Icons.Rounded.People),
+    CALCULATOR(R.string.calculator, Icons.Rounded.Calculate),
+    HISTORY(R.string.history, Icons.Rounded.History),
+    CHARGES(R.string.charges, Icons.Rounded.Apartment),
+    BACKUP(R.string.backup_restore, Icons.Rounded.FolderCopy),
+    SETTINGS(R.string.reminders, Icons.Rounded.Notifications),
+    PREFERENCES(R.string.settings, Icons.Rounded.Settings),
+    LANGUAGE(R.string.language, Icons.Rounded.Language),
+    ABOUT(R.string.about, Icons.Rounded.Info),
+    PROFILE(R.string.profile, Icons.Rounded.Person),
+    PLAN(R.string.details, Icons.AutoMirrored.Rounded.EventNote),
+    EDIT(R.string.new_plan, Icons.Rounded.Add),
+    PAY(R.string.record, Icons.Rounded.Payments);
+
+    val title get() = word(textId)
 }
 
 data class Screen(val page: Page, val id: String = "", val person: String = "",
-    val kind: Kind = Kind.OTHER, val date: Jalali? = null, val target: Int? = null)
+    val kind: Kind = Kind.OTHER, val date: Jalali? = null, val target: Int? = null, val incoming: Boolean? = null)
 
 class FlowModel(val app: Application) : AndroidViewModel(app) {
     var book by mutableStateOf(Book())
@@ -96,6 +101,11 @@ class FlowModel(val app: Application) : AndroidViewModel(app) {
     val people by derivedStateOf { book.people.associateBy { it.id } }
     fun show(page: Page) { stack = listOf(Screen(page)) }
     fun push(s: Screen) { stack = stack + s }
+    fun selectProfileDirection(personId: String, incoming: Boolean) {
+        if (screen.page == Page.PROFILE && screen.id == personId) {
+            stack = stack.dropLast(1) + screen.copy(incoming = incoming)
+        }
+    }
     fun back() {
         if (root) show(Page.HOME) else stack = stack.dropLast(1)
     }
@@ -104,8 +114,8 @@ class FlowModel(val app: Application) : AndroidViewModel(app) {
         show(Page.HOME)
         if (key == "charges") push(Screen(Page.CHARGES)) else push(Screen(Page.PLAN, key))
     }
-    fun add(kind: Kind, person: String = "", date: Jalali = today) =
-        push(Screen(Page.EDIT, person = person, kind = kind, date = date))
+    fun add(kind: Kind, person: String = "", date: Jalali = today, incoming: Boolean? = null) =
+        push(Screen(Page.EDIT, person = person, kind = kind, date = date, incoming = incoming))
     fun message(s: String) = Toast.makeText(app, s, Toast.LENGTH_LONG).show()
     fun amount(value: Long) = if (hidden) "••••" else value.money()
 
@@ -146,7 +156,7 @@ class FlowModel(val app: Application) : AndroidViewModel(app) {
                 refresh()
                 if (newReminders && !allowed) promptPermission = true
             } catch (e: Exception) {
-                message("Could not save. " + (e.message ?: "Check the entered values."))
+                message(word(R.string.save_error))
             } finally { busy = false }
         }
     }
@@ -155,10 +165,10 @@ class FlowModel(val app: Application) : AndroidViewModel(app) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BillFlow(vm: FlowModel) {
-    MaterialTheme(colorScheme = palette) {
+    AppTheme {
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             vm.refresh()
-            if (!it) vm.message("Reminders are off in Android settings.")
+            if (!it) vm.message(word(R.string.notifications_off))
         }
         LaunchedEffect(vm.promptPermission) {
             if (vm.promptPermission && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -174,7 +184,7 @@ fun BillFlow(vm: FlowModel) {
             Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            return@MaterialTheme
+            return@AppTheme
         }
         val drawer = rememberDrawerState(DrawerValue.Closed)
         val scope = rememberCoroutineScope()
@@ -187,21 +197,21 @@ fun BillFlow(vm: FlowModel) {
             else if (!vm.busy) vm.back()
         }
         ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = isTab, drawerContent = {
-            ModalDrawerSheet(Modifier.width(310.dp), drawerContainerColor = Color.White) {
+            ModalDrawerSheet(Modifier.width(310.dp), drawerContainerColor = Paper) {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.bill), null, Modifier.size(74.dp))
+                        Image(painterResource(R.drawable.logo), null, Modifier.size(68.dp).padding(6.dp))
                         Text("BillFlow", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
                     }
-                    Page.entries.take(9).forEachIndexed { index, p ->
-                        if (index == 4 || index == 7) HorizontalDivider(Modifier.padding(12.dp), color = Line)
+                    Page.entries.takeWhile { it != Page.PROFILE }.forEachIndexed { index, p ->
+                        if (index == 4 || index == 7 || index == 9) HorizontalDivider(Modifier.padding(12.dp), color = Line)
                         NavigationDrawerItem(label = { Text(p.title) }, icon = { Icon(p.icon, null) },
                             selected = p == s.page, onClick = {
                                 scope.launch { drawer.close() }
                                 if (p in tabs) vm.show(p) else vm.push(Screen(p))
                             })
                     }
-                    Hint("BillFlow 1.0   •   Stored on this device", Modifier.padding(16.dp))
+                    Hint(word(R.string.stored, BuildConfig.VERSION_NAME), Modifier.padding(16.dp))
                 }
             }
         }) {
@@ -209,36 +219,36 @@ fun BillFlow(vm: FlowModel) {
                 TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg),
                     title = {
                         Text(if (s.page == Page.HOME) "BillFlow" else if (s.page == Page.EDIT && s.id.isNotBlank())
-                            "Edit plan" else s.page.title, fontWeight = FontWeight.Bold, color = Ink,
+                            word(R.string.edit_plan) else s.page.title, fontWeight = FontWeight.Bold, color = Ink,
                             fontSize = if (s.page == Page.HOME) 25.sp else 21.sp)
                     }, navigationIcon = {
                         if (!vm.damaged) IconButton(onClick = {
                             if (isTab) scope.launch { drawer.open() } else vm.back()
                         }) {
                             Icon(if (isTab) Icons.Rounded.Menu else Icons.AutoMirrored.Rounded.ArrowBack,
-                                if (isTab) "Menu" else "Back", tint = Ink)
+                                if (isTab) word(R.string.menu) else word(R.string.back), tint = Ink)
                         }
                     }, actions = {
                         if (isTab) {
                             if (s.page == Page.HOME) {
                                 IconButton(onClick = { vm.push(Screen(Page.HISTORY)) }) {
-                                    Icon(Icons.Rounded.History, "Payment history", tint = Ink)
+                                    Icon(Icons.Rounded.History, word(R.string.history), tint = Ink)
                                 }
                             }
                             IconButton(onClick = { vm.push(Screen(Page.SETTINGS)) }) {
-                                Icon(Icons.Rounded.NotificationsNone, "Reminders", tint = Ink)
+                                Icon(Icons.Rounded.NotificationsNone, word(R.string.reminders), tint = Ink)
                             }
                         }
                     })
             }, bottomBar = {
-                if (isTab) Surface(shadowElevation = 6.dp, color = Color.White) {
+                if (isTab) Surface(shadowElevation = 6.dp, color = Paper) {
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         tabs.forEachIndexed { i, p ->
                             if (i == 2) FloatingActionButton(onClick = { quick = true },
-                                containerColor = Teal, contentColor = Color.White, shape = RoundedCornerShape(19.dp),
+                                containerColor = Accent, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(19.dp),
                                 elevation = FloatingActionButtonDefaults.elevation(3.dp)) {
-                                Icon(Icons.Rounded.Add, "Add", Modifier.size(30.dp))
+                                Icon(Icons.Rounded.Add, word(R.string.add), Modifier.size(30.dp))
                             }
                             val on = s.page == p
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
@@ -246,9 +256,9 @@ fun BillFlow(vm: FlowModel) {
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.clip(CircleShape).background(if (on) Mint else Color.Transparent)
                                     .padding(horizontal = 15.dp, vertical = 4.dp)) {
-                                    Icon(p.icon, null, tint = if (on) Teal else Muted)
+                                    Icon(p.icon, null, tint = if (on) Accent else Muted)
                                 }
-                                Text(p.title, fontSize = 12.sp, color = if (on) Teal else Muted,
+                                Text(p.title, fontSize = 12.sp, color = if (on) Accent else Muted,
                                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                             }
                         }
@@ -257,10 +267,8 @@ fun BillFlow(vm: FlowModel) {
             }) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
                     contentAlignment = Alignment.TopCenter) {
-                    CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides
-                        androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                        Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                            key(s) {
+                    Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                            key(if (s.page == Page.PROFILE) s.id else s) {
                                 when (s.page) {
                                     Page.HOME -> Home(vm)
                                     Page.CALENDAR -> CalendarScreen(vm)
@@ -270,6 +278,9 @@ fun BillFlow(vm: FlowModel) {
                                     Page.HISTORY -> History(vm, s)
                                     Page.BACKUP -> Backup(vm)
                                     Page.SETTINGS -> Settings(vm)
+                                    Page.PREFERENCES -> Preferences(vm)
+                                    Page.LANGUAGE -> Form { LanguageChoices(vm) }
+                                    Page.ABOUT -> About(vm)
                                     Page.PROFILE -> Profile(vm, s)
                                     Page.PLAN -> PlanDetail(vm, s)
                                     Page.EDIT -> EditPlan(vm, s)
@@ -277,7 +288,6 @@ fun BillFlow(vm: FlowModel) {
                                     Page.PAY -> Pay(vm, s)
                                 }
                             }
-                        }
                     }
                     if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
